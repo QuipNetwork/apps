@@ -27,11 +27,14 @@ import { formatBalance, isNumber, isTestChain, objectSpread, stringify } from '@
 import { defaults as addressDefaults } from '@polkadot/util-crypto/address/defaults';
 
 import { lightSpecs, relaySpecs } from './light/index.js';
+import { FailoverProvider } from './FailoverProvider.js';
 import { statics } from './statics.js';
 import { decodeUrlTypes } from './urlTypes.js';
 
 interface Props {
   children: React.ReactNode;
+  /** Quip: when set, rotate through these instead of staying on apiUrl, which is the first of them */
+  apiFailoverUrls?: string[];
   apiUrl: string;
   isElectron: boolean;
   store?: KeyringStore;
@@ -97,12 +100,19 @@ async function getInjectedAccounts (injectedPromise: Promise<InjectedExtension[]
   }
 }
 
-function makeCreateLink (baseApiUrl: string, isElectron: boolean): (path: string) => string {
-  return (path: string, apiUrl?: string): string =>
-    `${isElectron
+function makeCreateLink (baseApiUrl: string, isElectron: boolean, hasFailover: boolean): (path: string) => string {
+  return (path: string, apiUrl?: string): string => {
+    const rpcUrl = apiUrl || baseApiUrl;
+    // Quip: ?rpc= pins the new tab to one endpoint, so leave it out while rotating
+    const query = hasFailover && !isElectron && rpcUrl === baseApiUrl
+      ? ''
+      : `?rpc=${encodeURIComponent(rpcUrl)}`;
+
+    return `${isElectron
       ? 'https://polkadot.js.org/apps/'
       : `${window.location.origin}${window.location.pathname}`
-    }?rpc=${encodeURIComponent(apiUrl || baseApiUrl)}#${path}`;
+    }${query}#${path}`;
+  };
 }
 
 async function retrieve (api: ApiPromise, injectedPromise: Promise<InjectedExtension[]>): Promise<ChainData> {
@@ -240,7 +250,7 @@ async function getLightProvider (chain: string): Promise<ScProvider> {
 /**
  * @internal
  */
-async function createApi (apiUrl: string, signer: ApiSigner, isLocalFork: boolean, onError: (error: unknown) => void): Promise<CreateApiReturn> {
+async function createApi (apiUrl: string, apiFailoverUrls: string[] | undefined, signer: ApiSigner, isLocalFork: boolean, onError: (error: unknown) => void): Promise<CreateApiReturn> {
   const types = getDevTypes();
   const isLight = apiUrl.startsWith('light://');
   let provider;
@@ -277,7 +287,9 @@ async function createApi (apiUrl: string, signer: ApiSigner, isLocalFork: boolea
     } else if (isLocalFork && setupChopsticksSuccess) {
       provider = chopsticksProvider;
     } else {
-      provider = new WsProvider(apiUrl);
+      provider = apiFailoverUrls
+        ? new FailoverProvider(apiFailoverUrls)
+        : new WsProvider(apiUrl);
     }
 
     statics.api = new ApiPromise({
@@ -299,7 +311,7 @@ async function createApi (apiUrl: string, signer: ApiSigner, isLocalFork: boolea
   return { fork: chopsticksFork, types };
 }
 
-export function ApiCtxRoot ({ apiUrl, beforeApiInit, children, isElectron, store: keyringStore }: Props): React.ReactElement<Props> | null {
+export function ApiCtxRoot ({ apiFailoverUrls, apiUrl, beforeApiInit, children, isElectron, store: keyringStore }: Props): React.ReactElement<Props> | null {
   const { queuePayload, queueSetTxStatus } = useQueue();
   const [state, setState] = useState<ApiState>(EMPTY_STATE);
   const [isApiConnected, setIsApiConnected] = useState(false);
@@ -332,8 +344,8 @@ export function ApiCtxRoot ({ apiUrl, beforeApiInit, children, isElectron, store
   const apiCoretime = useApiUrl(coretimeUrls);
   const apiSystemPeople = useApiUrl(peopleUrls);
   const createLink = useMemo(
-    () => makeCreateLink(apiUrl, isElectron),
-    [apiUrl, isElectron]
+    () => makeCreateLink(apiUrl, isElectron, !!apiFailoverUrls),
+    [apiFailoverUrls, apiUrl, isElectron]
   );
   const enableIdentity = apiEndpoint?.isPeople ||
     // Ensure that parachains that don't have isPeopleForIdentity set, can access there own identity pallet.
@@ -353,7 +365,7 @@ export function ApiCtxRoot ({ apiUrl, beforeApiInit, children, isElectron, store
       setApiError((error as Error).message);
     };
 
-    createApi(apiUrl, new ApiSigner(statics.registry, queuePayload, queueSetTxStatus), isLocalFork, onError)
+    createApi(apiUrl, apiFailoverUrls, new ApiSigner(statics.registry, queuePayload, queueSetTxStatus), isLocalFork, onError)
       .then(({ fork, types }): void => {
         statics.api.on('connected', () => setIsApiConnected(true));
         statics.api.on('disconnected', () => setIsApiConnected(false));
@@ -382,7 +394,7 @@ export function ApiCtxRoot ({ apiUrl, beforeApiInit, children, isElectron, store
         setIsApiInitialized(true);
       })
       .catch(onError);
-  }, [apiEndpoint, apiUrl, queuePayload, queueSetTxStatus, keyringStore, isLocalFork]);
+  }, [apiEndpoint, apiFailoverUrls, apiUrl, queuePayload, queueSetTxStatus, keyringStore, isLocalFork]);
 
   if (!value.isApiInitialized) {
     return <>{beforeApiInit}</>;

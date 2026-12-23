@@ -9,15 +9,7 @@ import { extractIpfsDetails } from '@polkadot/react-hooks/useIpfs';
 import { settings } from '@polkadot/ui-settings';
 import { assert } from '@polkadot/util';
 
-// Quip: the portal's default endpoint for a visitor with no saved choice.
-// bootnode-1 and -2 stay selectable in the picker; see apps-config's quip.ts.
-//
-// Pinned here rather than left to the build-time WS_URL or to upstream's
-// "first entry in the list" fallback, neither of which yields bootnode-3: with
-// WS_URL baked the check below short-circuits before the fallback is reached,
-// and the fallback itself resolves to bootnode-1 because expandEndpoint sorts
-// providers alphabetically by display name.
-const QUIP_DEFAULT_URL = 'wss://bootnode-3.aglais.quip.network:20049/rpc';
+import { getFailoverUrls, QUIP_DEFAULT_URL } from './quipEndpoints.js';
 
 function networkOrUrl (apiUrl: string): void {
   if (apiUrl.startsWith('light://')) {
@@ -27,12 +19,12 @@ function networkOrUrl (apiUrl: string): void {
   }
 }
 
-function getApiUrl (): string {
-  // we split here so that both these forms are allowed
-  //  - http://localhost:3000/?rpc=wss://substrate-rpc.parity.io/#/explorer
-  //  - http://localhost:3000/#/explorer?rpc=wss://substrate-rpc.parity.io
-  const urlOptions = queryString.parse(location.href.split('?')[1]);
+// we split here so that both these forms are allowed
+//  - http://localhost:3000/?rpc=wss://substrate-rpc.parity.io/#/explorer
+//  - http://localhost:3000/#/explorer?rpc=wss://substrate-rpc.parity.io
+const urlOptions = queryString.parse(location.href.split('?')[1]);
 
+function getApiUrl (): string {
   // if specified, this takes priority
   if (urlOptions.rpc) {
     assert(!Array.isArray(urlOptions.rpc), 'Invalid WS endpoint specified');
@@ -73,6 +65,9 @@ function getApiUrl (): string {
 
 // There cannot be a Substrate Connect light client default (expect only jrpc EndpointType)
 const apiUrl = getApiUrl();
+
+// The bootnodes to rotate through, undefined when the visitor picked an endpoint
+export const apiFailoverUrls = getFailoverUrls(apiUrl, !!urlOptions.rpc);
 
 // set the default as retrieved here
 settings.set({ apiUrl });
