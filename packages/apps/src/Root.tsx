@@ -14,6 +14,7 @@ import { settings } from '@polkadot/ui-settings';
 
 import BeforeApiInit from './overlays/BeforeInit.js';
 import Apps from './Apps.js';
+import { apiFailoverUrls } from './initSettings.js';
 
 interface Props {
   isElectron: boolean;
@@ -44,6 +45,7 @@ function Root ({ isElectron, store }: Props): React.ReactElement<Props> {
       <ThemeProvider theme={theme}>
         <QueueCtxRoot>
           <ApiCtxRoot
+            apiFailoverUrls={apiFailoverUrls}
             apiUrl={settings.apiUrl}
             beforeApiInit={<BeforeApiInit />}
             isElectron={isElectron}
