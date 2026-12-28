@@ -95,7 +95,15 @@ returning nothing.
 
 ⚠ **`yarn build:www` does not typecheck** — `webpack.base.cjs` runs `ts-loader`
 with `transpileOnly: true`, so a type error builds and deploys silently. Run
-`npx tsc --noEmit -p tsconfig.build.json` separately.
+`npx tsc --noEmit -p tsconfig.json` separately (`tsconfig.build.json` lists no
+files, so that one checks nothing). Errors in `scripts/quip*.mjs` and in the
+generated `quip_transaction_crypto_wasm.js` are expected; any other is real.
+
+⚠ **The vendored signer must match the chain.** `packages/apps/src/quip-signer-vendor/`
+is an unmodified copy of quip-validator's `js/quip-signer/src/index.ts` and of the
+`make wasm-signer` output, because the Flux build nodes have no Rust. The copy here
+is from `f1a989e4` (spec 122, transaction version 8). A chain with another
+transaction version rejects its signatures.
 
 ⚠ **Run the endpoint spec with `WS_URL` unset:**
 `env -u WS_URL yarn test:one packages/apps-config/src/endpoints/index.spec.ts`.

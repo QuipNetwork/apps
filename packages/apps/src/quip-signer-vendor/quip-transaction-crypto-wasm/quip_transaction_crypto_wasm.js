@@ -27,7 +27,8 @@ export function accountIdFromPublic(public_hex) {
 }
 
 /**
- * Derive serialized H4 public key bytes from a 32-byte H4 seed.
+ * The JavaScript entry point for [`public_from_seed`]. It owns the seed hex,
+ * so the copy that wasm-bindgen makes is wiped when the call returns.
  * @param {string} seed_hex
  * @returns {string}
  */
@@ -53,47 +54,56 @@ export function publicFromSeed(seed_hex) {
 }
 
 /**
- * Derive the 32-byte H4 master seed from a limited secret URI.
- *
- * Accepts a `0x`-prefixed 64-digit hex seed, or an English BIP39 phrase
- * optionally followed by `///<password>`. Derivation junctions (`//`, `/`) are
- * rejected. The returned seed hex can be passed to [`public_from_seed`] and
- * [`sign_payload_from_seed`].
+ * The JavaScript entry point for [`seed_from_mnemonic`]. It wipes its copies
+ * of the secret URI and of the seed hex before it returns.
  * @param {string} secret_uri
  * @returns {string}
  */
 export function seedFromMnemonic(secret_uri) {
-    let deferred3_0;
-    let deferred3_1;
+    const ptr0 = passStringToWasm0(secret_uri, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.seedFromMnemonic(ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * The JavaScript entry point for [`sign_extrinsic_payload_from_seed`]. It owns
+ * the seed hex, so the copy that wasm-bindgen makes is wiped when the call
+ * returns.
+ * @param {string} seed_hex
+ * @param {string} payload_hex
+ * @returns {string}
+ */
+export function signExtrinsicPayloadFromSeed(seed_hex, payload_hex) {
+    let deferred4_0;
+    let deferred4_1;
     try {
-        const ptr0 = passStringToWasm0(secret_uri, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const ptr0 = passStringToWasm0(seed_hex, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.seedFromMnemonic(ptr0, len0);
-        var ptr2 = ret[0];
-        var len2 = ret[1];
+        const ptr1 = passStringToWasm0(payload_hex, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.signExtrinsicPayloadFromSeed(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
         if (ret[3]) {
-            ptr2 = 0; len2 = 0;
+            ptr3 = 0; len3 = 0;
             throw takeFromExternrefTable0(ret[2]);
         }
-        deferred3_0 = ptr2;
-        deferred3_1 = len2;
-        return getStringFromWasm0(ptr2, len2);
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
     } finally {
-        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
     }
 }
 
 /**
- * Sign SCALE-encoded transaction payload bytes and return a SCALE-encoded
- * `HybridTxSignature` envelope.
- *
- * The payload hex is signed **exactly as given**: no hashing, no length check.
- * The H4 domain prefix (`0x01 || "hybrid-sr25519-falcon512-v1\0" || ...`) is
- * applied intrinsically by the scheme, so callers must not pre-apply it.
- * Substrate's `SignedPayload` rule — `blake2_256(payload)` when the encoded
- * payload exceeds 256 bytes — is an extrinsic convention and the caller's
- * responsibility; the higher-level `QuipSigner` (`signRaw`) applies it, so
- * callers using that path get it for free.
+ * The JavaScript entry point for [`sign_payload_from_seed`]. It owns the
+ * seed hex, so the copy that wasm-bindgen makes is wiped when the call
+ * returns.
  * @param {string} seed_hex
  * @param {string} payload_hex
  * @returns {string}
@@ -143,9 +153,34 @@ export function verifyEnvelope(payload_hex, envelope_hex, account_id_hex) {
     return ret[0] !== 0;
 }
 
+/**
+ * Verify an envelope over a SCALE-encoded extrinsic payload with the runtime's rule, and that
+ * its public key derives `account_id`.
+ * @param {string} payload_hex
+ * @param {string} envelope_hex
+ * @param {string} account_id_hex
+ * @returns {boolean}
+ */
+export function verifyExtrinsicEnvelope(payload_hex, envelope_hex, account_id_hex) {
+    const ptr0 = passStringToWasm0(payload_hex, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(envelope_hex, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ptr2 = passStringToWasm0(account_id_hex, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len2 = WASM_VECTOR_LEN;
+    const ret = wasm.verifyExtrinsicEnvelope(ptr0, len0, ptr1, len1, ptr2, len2);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] !== 0;
+}
+
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
+        __wbg___wbindgen_throw_81fc77679af83bc6: function(arg0, arg1) {
+            throw new Error(getStringFromWasm0(arg0, arg1));
+        },
         __wbindgen_cast_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.
             const ret = getStringFromWasm0(arg0, arg1);
