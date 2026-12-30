@@ -1,0 +1,3 @@
+[submodule "quip-validator"]
+	path = quip-validator
+	url = git@github.com:QuipNetwork/quip-validator.git
